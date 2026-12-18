@@ -1,0 +1,11 @@
+{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+ "metadata":{"timestamp":"2026-11-06T10:00:00Z","tools":{"components":[{"type":"application","name":"syft","version":"1.18.0"}]},
+  "component":{"type":"application","name":"Kundenportal","version":"3.1.0"}},
+ "components":[
+  {"type":"library","name":"lodash","version":"4.17.20","purl":"pkg:npm/lodash@4.17.20","licenses":[{"license":{"id":"MIT"}}],"hashes":[{"alg":"SHA-256","content":"a"}]},
+  {"type":"library","name":"express","version":"4.17.1","purl":"pkg:npm/express@4.17.1","licenses":[{"license":{"id":"MIT"}}]},
+  {"type":"library","group":"com.fasterxml.jackson.core","name":"jackson-databind","version":"2.9.10","purl":"pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.9.10","licenses":[{"license":{"id":"Apache-2.0"}}]},
+  {"type":"library","name":"django","version":"3.2.0","purl":"pkg:pypi/django@3.2.0","licenses":[{"license":{"id":"BSD-3-Clause"}}]},
+  {"type":"library","name":"golang.org/x/net","version":"v0.17.0","purl":"pkg:golang/golang.org/x/net@v0.17.0","licenses":[{"license":{"id":"BSD-3-Clause"}}]},
+  {"type":"library","name":"react","version":"18.3.1","purl":"pkg:npm/react@18.3.1","licenses":[{"license":{"id":"MIT"}}]}
+ ]}

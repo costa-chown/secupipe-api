@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Prüfen, testen, bauen
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: secupipe
+          POSTGRES_PASSWORD: secupipe
+          POSTGRES_DB: secupipe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U secupipe"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://secupipe:secupipe@localhost:5432/secupipe?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Formatierung
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "gofmt -w ausführen"; exit 1; }
+      - name: go vet
+        run: go vet ./...
+      - name: Tests (mit Postgres)
+        run: go test -race ./...
+      - name: Build linux/amd64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o api ./cmd/api
+      - uses: actions/upload-artifact@v6
+        with:
+          name: secupipe-api-linux-amd64
+          path: api
+          retention-days: 14
+
+  container:
+    name: Container bauen und testen
+    needs: test
+    runs-on: ubuntu-latest
+    # bauen und prüfen; veröffentlicht wird im Job »Image veröffentlichen«
+    steps:
+      - uses: actions/checkout@v5
+      - name: Image bauen
+        run: docker build --build-arg VERSION="${GITHUB_REF_NAME}-${GITHUB_SHA::7}" -t secupipe-api:ci .
+      - name: Image starten und prüfen (mit Postgres)
+        run: .github/scripts/container-test.sh secupipe-api:ci
+
+  publish:
+    name: Image veröffentlichen
+    needs: [test, container]
+    # auf main als ghcr.io/<repo>:1 und :<commit>, für Selbstbetrieb (linux/amd64 und linux/arm64)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # ohne Herkunftsnachweis von BuildKit: er enthält das ganze Push-Ereignis samt privater E-Mail-Adresse
+      - uses: docker/build-push-action@v6
+        env:
+          BUILDX_METADATA_PROVENANCE: disabled
+          DOCKER_BUILD_RECORD_UPLOAD: false
+          DOCKER_BUILD_SUMMARY: false
+        with:
+          context: .
+          provenance: false
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ github.ref_name }}-${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository }}:1
+            ghcr.io/${{ github.repository }}:${{ github.sha }}

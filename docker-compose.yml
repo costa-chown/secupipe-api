@@ -1,0 +1,18 @@
+# Lokale Postgres-Datenbank für die Entwicklung
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: secupipe
+      POSTGRES_PASSWORD: secupipe
+      POSTGRES_DB: secupipe
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - secupipe-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secupipe"]
+      interval: 2s
+      retries: 30
+volumes:
+  secupipe-db:
